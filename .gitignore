@@ -1,0 +1,12 @@
+# Environment
+.venv/
+__pycache__/
+*.pyc
+
+# Downloaded by setup.sh
+models/*
+!models/.gitkeep
+
+# Per-robot settings, access key and runtime state
+config.local.json
+state.json

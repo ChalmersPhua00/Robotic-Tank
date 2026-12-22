@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Keeps the robot's own Wi-Fi network running next to the normal Wi-Fi connection.
+# The Pi has one radio, so both must share a channel: the hotspot follows the other network.
+# Installed to /usr/local/sbin by setup.sh and run by robotank-hotspot.service.
+set -u
+CON=robotank-hotspot
+AP=ap0
+FALLBACK_CHANNEL=6
+
+joined()      { [ "$(nmcli -g GENERAL.STATE device show wlan0 2>/dev/null | cut -d' ' -f1)" = 100 ]; }
+# The frequency of the joined network, not of the radio: that one jumps around during scans.
+joined_channel() {
+  iw dev wlan0 link 2>/dev/null | awk '$1=="freq:"{f=int($2); print (f==2484) ? 14 : (f<5000) ? (f-2407)/5 : (f-5000)/5; exit}'
+}
+hosting()     { [ "$(nmcli -g GENERAL.STATE device show "$AP" 2>/dev/null | cut -d' ' -f1)" = 100 ]; }
+has_guests()  { [ -n "$(iw dev "$AP" station dump 2>/dev/null)" ]; }
+
+known_network_nearby() {
+  local seen name ssid
+  seen=$(nmcli -g SSID device wifi list ifname wlan0 --rescan yes 2>/dev/null)
+  while read -r name; do
+    [ "$name" = "$CON" ] && continue
+    ssid=$(nmcli -g 802-11-wireless.ssid connection show "$name" 2>/dev/null)
+    [ -n "$ssid" ] && grep -Fxq -- "$ssid" <<<"$seen" && return 0
+  done < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p' | grep -v "$(nmcli -g connection.uuid connection show "$CON")")
+  return 1
+}
+
+host_on() {
+  local band=bg
+  [ "$1" -gt 14 ] && band=a
+  if [ ! -e "/sys/class/net/$AP" ]; then
+    iw dev wlan0 interface add "$AP" type __ap || return 1
+    sleep 1
+  fi
+  # Left unmanaged by default (see setup.sh) so it never joins a network itself.
+  nmcli device set "$AP" autoconnect no managed yes || return 1
+  nmcli connection modify "$CON" 802-11-wireless.band "$band" 802-11-wireless.channel "$1" || return 1
+  nmcli --wait 25 connection up "$CON" ifname "$AP" >/dev/null && echo "Hotspot running on channel $1"
+}
+
+stop_hosting() {
+  nmcli connection down "$CON" >/dev/null 2>&1
+  [ -e "/sys/class/net/$AP" ] && iw dev "$AP" del
+}
+trap 'stop_hosting; exit 0' TERM INT
+
+# Starting the hotspot is harmless, but stopping it makes the Wi-Fi chip drop the other network for
+# some seconds. So: let that connection settle first, then start, then leave the hotspot alone.
+settle() {  # wait until the other network has been up for 4 s; give up after $1 s
+  local good=0
+  for _ in $(seq "$1"); do
+    if joined && [ -n "$(joined_channel)" ]; then good=$((good + 1)); else good=0; fi
+    [ "$good" -ge 4 ] && return 0
+    sleep 1
+  done
+  return 1
+}
+
+current=$FALLBACK_CHANNEL
+rounds=0
+while true; do
+  if hosting; then
+    if joined; then
+      want=$(joined_channel)
+      if [ -n "$want" ] && [ "$want" != "$current" ] && ! has_guests; then
+        echo "The other network is on channel $want, moving there"
+        stop_hosting
+        continue
+      fi
+    # Look for a known network about once a minute, but never while someone is connected here.
+    elif [ $((rounds % 6)) = 5 ] && ! has_guests && known_network_nearby && ! joined; then
+      echo "Known network found, joining it"
+      stop_hosting
+      nmcli --wait 30 device connect wlan0 >/dev/null 2>&1
+      continue
+    fi
+  else
+    settle 30 && current=$(joined_channel)
+    current=${current:-$FALLBACK_CHANNEL}
+    host_on "$current" || { echo "Hotspot could not start on channel $current, trying again"; sleep 15; }
+  fi
+  rounds=$((rounds + 1))
+  sleep 10 & wait $!
+done

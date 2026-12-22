@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Robotic Tank</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <button id="arm" class="arm">Start</button>
+  <div class="modes" role="group" aria-label="Mode">
+    <button data-mode="manual">Manual</button>
+    <button data-mode="track">Track face</button>
+    <button data-mode="follow">Follow me</button>
+  </div>
+  <span class="spacer"></span>
+  <button id="snapshot">Snapshot</button>
+  <button id="open-settings">Settings</button>
+  <button id="open-shutdown">Shut down</button>
+</header>
+<main>
+  <canvas id="view" aria-label="Live video. Click to aim the camera."></canvas>
+  <span id="status" role="status">Connecting</span>
+  <button id="claim" hidden>Take control</button>
+  <ul id="help" hidden>
+    <li><b>Start</b><kbd>Enter</kbd></li>
+    <li><b>Stop</b><kbd>Space</kbd></li>
+    <li><b>Drive and turn</b><kbd>W A S D</kbd></li>
+    <li><b>Move camera</b><kbd>Arrow keys</kbd></li>
+    <li><b>Aim camera</b><span>Click the picture</span></li>
+    <li><b>Centre camera</b><kbd>C</kbd></li>
+    <li><b>Zoom out / in</b><kbd>&minus; / +</kbd></li>
+    <li><b>Slower / faster</b><kbd>Z / X</kbd></li>
+    <li><b>Manual, track, follow</b><kbd>1 / 2 / 3</kbd></li>
+    <li><b>Snapshot</b><kbd>P</kbd></li>
+  </ul>
+  <div class="stick" id="drive-stick"><i></i><span>Drive</span></div>
+  <div id="zoom" role="group" aria-label="Zoom">
+    <button id="zoom-out" aria-label="Zoom out">&minus;</button><output id="zoom-value">1&times;</output><button id="zoom-in" aria-label="Zoom in">+</button>
+  </div>
+  <div class="stick" id="camera-stick"><i></i><span>Camera</span></div>
+</main>
+<footer>
+  <label>Speed <input id="speed" type="range" min="0.1" max="1" step="0.05"><output id="speed-out"></output></label>
+  <button id="center" aria-label="Centre camera">Centre<span class="wide"> camera</span></button>
+  <span class="spacer"></span>
+  <button id="info" aria-label="Controls" aria-expanded="false" aria-controls="help">i</button>
+</footer>
+<dialog id="settings">
+  <h2>Settings</h2>
+  <p>Saved on the robot. If something moves the wrong way, reverse it here.</p>
+  <div id="fields"></div>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
+<dialog id="shutdown">
+  <h2>Shut down the robot?</h2>
+  <p>To use it again, switch its power off and on.</p>
+  <form method="dialog"><button>Cancel</button> <button id="confirm-shutdown" class="danger">Shut down</button></form>
+</dialog>
+<script src="/static/app.js"></script>
+</body>
+</html>

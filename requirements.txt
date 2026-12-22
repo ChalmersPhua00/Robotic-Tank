@@ -1,0 +1,6 @@
+# picamera2/libcamera come from apt (see setup.sh): they are tied to the OS camera stack.
+# numpy must stay on 1.x because the apt picamera2 stack is compiled against it.
+aiohttp>=3.9,<4
+numpy>=1.24,<2
+opencv-python-headless==4.10.0.84
+pigpio==1.78
